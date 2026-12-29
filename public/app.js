@@ -40,6 +40,7 @@ function toast(message) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
 }
 async function api(path, data) {
+  if (window.localAttendanceApi) return window.localAttendanceApi(path,data);
   const response = await fetch(path, data === undefined ? {} : {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || '操作失敗');
@@ -181,6 +182,7 @@ function renderRoster() {
     `<div class="context-row">${classPicker()}<div class="inline-actions">
       <button class="btn btn-outline" data-action="import">${ico('list')}批次新增</button>
       <button class="btn btn-primary" data-action="new-student">${ico('plus')}新增學生</button></div></div>
+    ${window.localAttendanceBackup ? '<div class="local-tools"><button class="btn btn-outline" data-action="backup">下載資料備份</button><button class="btn btn-outline" data-action="restore">還原備份</button><input id="restoreFile" type="file" accept=".json,application/json" hidden></div>' : ''}
       <section class="card"><div class="panel-head"><h2>學生名冊</h2><span class="count-pill" id="rosterCount"></span></div>
       <div class="table-wrap"><table><thead><tr><th>年級</th><th>座號</th><th>學生姓名</th><th>操作</th></tr></thead><tbody id="rosterList"></tbody></table></div></section>
       <div class="tip">${ico('info')}<div><strong>名冊說明</strong><p>移出名冊後，既有點名紀錄仍保留於統計報表。</p></div></div>`;
@@ -298,6 +300,8 @@ document.addEventListener('click', async e=>{
       case 'new-class': return newClassModal();
       case 'new-student': return studentModal();
       case 'import': return importModal();
+      case 'backup': return window.localAttendanceBackup?.download();
+      case 'restore': return document.querySelector('#restoreFile')?.click();
       case 'query':
         state.reportFrom=document.querySelector('#from').value; state.reportTo=document.querySelector('#to').value;
         state.reportClass=Number(document.querySelector('#reportClass').value);
@@ -312,6 +316,12 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',async e=>{
   try {
+    if (e.target.id==='restoreFile' && e.target.files[0]) {
+      const file=e.target.files[0];
+      if (!window.confirm('還原會取代此瀏覽器現有資料。確定繼續？')) { e.target.value=''; return; }
+      await window.localAttendanceBackup.restore(file);
+      await refreshClasses(); await loadRoster(); toast('備份已還原'); return;
+    }
     if (e.target.id==='classSelect') {
       const id=Number(e.target.value);
       if (state.page==='attendance' && !canLeave()) { e.target.value=state.classId; return; }

@@ -5,7 +5,8 @@
   "description": "國小課後班雙時段點名系統",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/attendance.test.js"
+    "test": "node --test test/*.test.js",
+    "build:pages": "node scripts/build-pages.js"
   },
   "engines": { "node": ">=24" }
 }

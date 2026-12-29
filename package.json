@@ -1,0 +1,11 @@
+{
+  "name": "after-school-attendance",
+  "version": "1.0.0",
+  "private": true,
+  "description": "國小課後班雙時段點名系統",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/attendance.test.js"
+  },
+  "engines": { "node": ">=24" }
+}

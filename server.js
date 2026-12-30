@@ -40,7 +40,7 @@ function scheduledGrades(day, slot) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day || '') || !Number.isFinite(date.getTime()) || date.toISOString().slice(0,10)!==day) return [];
   const weekday = date.getUTCDay();
   if (weekday < 1 || weekday > 5) return [];
-  if (slot === '15:50') return [1,2,3,4,5,6];
+  if (slot === '16:10') return [1,2,3,4,5,6];
   if (slot !== '12:50') return [];
   return [1,2,3,4,5,6].filter(grade=>
     grade <= 2 ? [1,3,4,5].includes(weekday) :
@@ -78,13 +78,17 @@ async function body(req) {
   return JSON.parse(s || '{}');
 }
 function sessionData(classId, day, slot) {
-  const session = db.prepare('SELECT * FROM sessions WHERE class_id=? AND day=? AND slot=?').get(classId, day, slot);
+  const session = findSession(classId, day, slot);
   const allStudents = sortedStudents(classId);
   const grades = scheduledGrades(day,slot);
   const students = allStudents.filter(s=>grades.includes(s.grade));
   const ids = new Set(students.map(s=>s.id));
   const marks = session ? db.prepare('SELECT m.student_id, m.status, m.note FROM marks m WHERE m.session_id=?').all(session.id).filter(m=>ids.has(m.student_id)) : [];
   return { session: session || null, marks, students, grades, unassigned:allStudents.filter(s=>!s.grade).length };
+}
+function findSession(classId, day, slot) {
+  const select = db.prepare('SELECT * FROM sessions WHERE class_id=? AND day=? AND slot=?');
+  return select.get(classId,day,slot) || (slot==='16:10' ? select.get(classId,day,'15:50') : null);
 }
 const server = http.createServer(async (req, res) => {
   try {
@@ -133,17 +137,19 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/attendance' && req.method === 'POST') {
       const b = await body(req); const classId = Number(b.classId);
-      if (!db.prepare('SELECT id FROM classes WHERE id=?').get(classId) || !/^\d{4}-\d{2}-\d{2}$/.test(b.day) || !['12:50','15:50'].includes(b.slot)) throw new Error('點名條件有誤');
+      if (!db.prepare('SELECT id FROM classes WHERE id=?').get(classId) || !/^\d{4}-\d{2}-\d{2}$/.test(b.day) || !['12:50','16:10'].includes(b.slot)) throw new Error('點名條件有誤');
       if (!Array.isArray(b.marks)) throw new Error('點名資料有誤');
-      const previous = db.prepare('SELECT saved_at FROM sessions WHERE class_id=? AND day=? AND slot=?').get(classId,b.day,b.slot);
+      const previous = findSession(classId,b.day,b.slot);
       if ((previous?.saved_at || null) !== (b.savedAt || null)) throw new Error('此時段已由其他人更新。請重新載入並確認紀錄後再儲存。');
       const grades = scheduledGrades(b.day,b.slot);
       const ids = new Set(sortedStudents(classId).filter(s=>grades.includes(s.grade)).map(s=>s.id));
       if (b.marks.some(m => !ids.has(Number(m.student_id)) || !statuses.includes(m.status))) throw new Error('點名資料有誤');
       db.exec('BEGIN');
       try {
-        db.prepare('INSERT INTO sessions(class_id,day,slot,saved_at) VALUES (?,?,?,?) ON CONFLICT(class_id,day,slot) DO UPDATE SET saved_at=excluded.saved_at').run(classId,b.day,b.slot,new Date().toISOString());
-        const session = db.prepare('SELECT id FROM sessions WHERE class_id=? AND day=? AND slot=?').get(classId,b.day,b.slot);
+        const savedAt=new Date().toISOString();
+        if (previous) db.prepare('UPDATE sessions SET saved_at=? WHERE id=?').run(savedAt,previous.id);
+        else db.prepare('INSERT INTO sessions(class_id,day,slot,saved_at) VALUES (?,?,?,?)').run(classId,b.day,b.slot,savedAt);
+        const session = findSession(classId,b.day,b.slot);
         const remove = db.prepare('DELETE FROM marks WHERE session_id=? AND student_id=?');
         ids.forEach(id=>remove.run(session.id,id));
         const insert = db.prepare('INSERT INTO marks(session_id,student_id,status,note) VALUES (?,?,?,?)');

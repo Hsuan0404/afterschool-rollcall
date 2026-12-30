@@ -30,8 +30,8 @@ const gradeList = grades => {
 };
 const gradeOptions = selected => '<option value="">請選擇年級</option>'+Array.from({length:6},(_,i)=>i+1)
   .map(n=>`<option value="${n}" ${Number(selected)===n?'selected':''}>${n} 年級</option>`).join('');
-const pages = {attendance:['點名作業','clipboard'], reports:['統計報表','chart'], roster:['學生名冊','users']};
-const state = {page:'attendance', classes:[], classId:0, day:localDay(), slot:'12:50', students:[], marks:new Map(), sessions:{}, dirty:false, query:'', reportFrom:localDay().slice(0,8)+'01', reportTo:localDay(), reportClass:0, reportRows:[]};
+const pages = {attendance:['點名作業','clipboard'], roster:['學生名冊','users']};
+const state = {page:'attendance', classes:[], classId:0, day:localDay(), slot:'12:50', students:[], marks:new Map(), sessions:{}, dirty:false, query:''};
 const main = document.querySelector('#main');
 const modal = document.querySelector('#modal');
 let toastTimer;
@@ -40,6 +40,7 @@ function toast(message) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
 }
 async function api(path, data) {
+  if (window.gasAttendanceApi) return window.gasAttendanceApi(path,data);
   if (window.localAttendanceApi) return window.localAttendanceApi(path,data);
   const response = await fetch(path, data === undefined ? {} : {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
   const result = await response.json();
@@ -68,14 +69,24 @@ function dateField() {
 function head(kicker, title, desc, right='') {
   return `<div class="page-head"><div><div class="eyebrow">${kicker}</div><h1>${title}</h1><p class="subtitle">${desc}</p></div>${right}</div>`;
 }
-function canLeave() {
-  return !state.dirty || window.confirm('目前有尚未儲存的點名變更，確定要放棄這些變更嗎？');
+function askConfirm(message) {
+  return new Promise(resolve=>{
+    const dialog=document.querySelector('#confirmDialog');
+    document.querySelector('#confirmMessage').textContent=message;
+    dialog.onclose=()=>resolve(dialog.returnValue==='yes');
+    document.querySelector('#confirmAccept').onclick=()=>dialog.close('yes');
+    document.querySelector('#confirmCancel').onclick=()=>dialog.close('no');
+    dialog.returnValue=''; dialog.showModal();
+  });
+}
+async function canLeave() {
+  return !state.dirty || await askConfirm('目前有尚未儲存的點名變更，確定要放棄這些變更嗎？');
 }
 async function loadAttendance(autoSelect=false) {
-  const results = await Promise.all(['12:50','15:50'].map(slot =>
+  const results = await Promise.all(['12:50','16:10'].map(slot =>
     api('/api/attendance?'+new URLSearchParams({classId:state.classId,day:state.day,slot}))));
-  state.sessions = Object.fromEntries(['12:50','15:50'].map((s,i)=>[s,results[i]]));
-  if (autoSelect) state.slot = results[0].students.length ? '12:50' : '15:50';
+  state.sessions = Object.fromEntries(['12:50','16:10'].map((s,i)=>[s,results[i]]));
+  if (autoSelect) state.slot = results[0].students.length ? '12:50' : '16:10';
   const current = state.sessions[state.slot];
   state.students = current.students;
   state.marks = new Map(current.marks.map(m=>[m.student_id,{status:m.status,note:m.note}]));
@@ -87,7 +98,7 @@ function counts() {
   return c;
 }
 function slotCards() {
-  return ['12:50','15:50'].map((slot,i)=>{
+  return ['12:50','16:10'].map((slot,i)=>{
     const data = state.sessions[slot];
     const n = data?.marks.length || 0, total = data?.students.length || 0;
     const tag = !total ? '無應點名學生' : data?.session ? (n===total?'已完成':'部分完成') : '尚未儲存';
@@ -221,64 +232,22 @@ function newClassModal() {
     await refreshClasses(); await loadRoster(); toast('班級已新增');
   },'新增班級');
 }
-function renderReports() {
-  const c = {present:0,absent:0,leave:0}; state.reportRows.forEach(r=>c[r.status]++);
-  const groups = new Map();
-  state.reportRows.forEach(r=>{
-    const key = JSON.stringify([r.day,r.class_name,r.slot]);
-    if (!groups.has(key)) groups.set(key,{day:r.day,className:r.class_name,slot:r.slot,present:0,absent:0,leave:0});
-    groups.get(key)[r.status]++;
-  });
-  main.innerHTML = head('行政統計','統計報表','依日期與班級查詢兩次點名紀錄，匯出 Excel 可開啟的 CSV。',`<button class="btn btn-primary" data-action="export" ${state.reportRows.length?'':'disabled'}>${ico('download')}匯出 CSV</button>`) +
-    `<section class="card panel-filters">
-      <div class="filter-stack"><label class="field-label" for="from">起始日期</label><input class="control" type="date" id="from" value="${state.reportFrom}"></div>
-      <div class="filter-stack"><label class="field-label" for="to">結束日期</label><input class="control" type="date" id="to" value="${state.reportTo}"></div>
-      <div class="filter-stack"><label class="field-label" for="reportClass">班級</label><select class="control" id="reportClass">${classOptions(state.reportClass,true)}</select></div>
-      <button class="btn btn-primary" data-action="query">${ico('search')}查詢</button></section>
-    <div class="metric-grid">${[['點名人次',state.reportRows.length],['出席',c.present],['缺席',c.absent],['請假',c.leave]].map(([l,n])=>
-      `<div class="card metric"><span>${l}</span><strong>${n}</strong></div>`).join('')}</div>
-    <section class="card" style="margin-bottom:18px"><div class="panel-head"><h2>班級時段統計</h2></div>
-    <div class="table-wrap"><table><thead><tr><th>日期</th><th>班級</th><th>時段</th><th>出席</th><th>缺席</th><th>請假</th><th>合計</th></tr></thead><tbody>
-    ${[...groups.values()].map(g=>`<tr><td>${esc(g.day)}</td><td>${esc(g.className)}</td><td>${esc(g.slot)}</td><td>${g.present}</td><td>${g.absent}</td><td>${g.leave}</td><td>${g.present+g.absent+g.leave}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">此範圍尚無統計資料。</td></tr>'}
-    </tbody></table></div></section>
-    <section class="card"><div class="panel-head"><h2>點名明細</h2><span class="count-pill">共 ${state.reportRows.length} 筆</span></div>
-    <div class="table-wrap"><table><thead><tr><th>日期</th><th>時段</th><th>課後班</th><th>年級</th><th>座號</th><th>姓名</th><th>狀態</th><th>備註</th></tr></thead><tbody>
-    ${state.reportRows.map(r=>`<tr><td>${esc(r.day)}</td><td>${esc(r.slot)}</td><td>${esc(r.class_name)}</td><td>${esc(gradeName(r))}</td><td>${esc(r.number)}</td><td class="student-name">${esc(r.name)}</td>
-      <td><span class="status-label ${r.status}">${labels[r.status]}</span></td><td>${esc(r.note)}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">此查詢範圍尚無已儲存的點名紀錄。</td></tr>'}
-    </tbody></table></div></section>`;
-}
-async function loadReports() {
-  if (state.reportFrom > state.reportTo) throw new Error('起始日期不可晚於結束日期');
-  state.reportRows = await api('/api/report?'+new URLSearchParams({from:state.reportFrom,to:state.reportTo,classId:state.reportClass}));
-  renderReports();
-}
-function exportCSV() {
-  const cells = [['日期','時段','課後班','年級','座號','姓名','狀態','備註'],...state.reportRows.map(r=>[r.day,r.slot,r.class_name,r.grade||'',r.number,r.name,labels[r.status],r.note])];
-  const csv = '\ufeff'+cells.map(row=>row.map(v=>{
-    let s = String(v ?? ''); if (/^[=+@\-\t\r]/.test(s)) s = "'"+s;
-    return '"'+s.replace(/"/g,'""')+'"';
-  }).join(',')).join('\r\n');
-  const url = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
-  const a = document.createElement('a'); a.href=url; a.download=`課後班點名_${state.reportFrom}_${state.reportTo}.csv`; a.click();
-  setTimeout(()=>URL.revokeObjectURL(url),1000); toast('CSV 已匯出');
-}
 async function showPage(page) {
   state.dirty = false; state.page = page; navigation();
   if (page!=='attendance') delete document.body.dataset.theme;
   if (page==='attendance') { await loadAttendance(true); renderAttendance(); }
   if (page==='roster') await loadRoster();
-  if (page==='reports') await loadReports();
 }
 document.querySelector('#schoolIcon').innerHTML = ico('school');
 document.addEventListener('click', async e=>{
   const b = e.target.closest('button'); if (!b) return;
   try {
     if (b.dataset.nav) {
-      if (b.dataset.nav===state.page || !canLeave()) return;
+      if (b.dataset.nav===state.page || !await canLeave()) return;
       return await showPage(b.dataset.nav);
     }
     if (b.dataset.slot) {
-      if (b.dataset.slot===state.slot || !canLeave()) return;
+      if (b.dataset.slot===state.slot || !await canLeave()) return;
       state.slot=b.dataset.slot; await loadAttendance(); return renderAttendance();
     }
     if (b.dataset.mark) {
@@ -289,12 +258,12 @@ document.addEventListener('click', async e=>{
     if (b.dataset.edit) return studentModal(Number(b.dataset.edit));
     switch (b.dataset.action) {
       case 'all-present':
-        if (state.marks.size && !window.confirm('將所有學生標記為出席，保留原有備註？')) return;
+        if (state.marks.size && !await askConfirm('將所有學生標記為出席，保留原有備註？')) return;
         state.students.forEach(s=>state.marks.set(s.id,{status:'present',note:state.marks.get(s.id)?.note || ''}));
         return updateMarks();
       case 'save': return await saveAttendance();
       case 'reload':
-        if (!canLeave()) return;
+        if (!await canLeave()) return;
         await loadAttendance(); renderAttendance(); return toast('已載入最新紀錄');
       case 'close-modal': return modal.close();
       case 'new-class': return newClassModal();
@@ -302,12 +271,7 @@ document.addEventListener('click', async e=>{
       case 'import': return importModal();
       case 'backup': return window.localAttendanceBackup?.download();
       case 'restore': return document.querySelector('#restoreFile')?.click();
-      case 'query':
-        state.reportFrom=document.querySelector('#from').value; state.reportTo=document.querySelector('#to').value;
-        state.reportClass=Number(document.querySelector('#reportClass').value);
-        if (!state.reportFrom || !state.reportTo) throw new Error('請選擇完整日期範圍');
-        return await loadReports();
-      case 'export': return exportCSV();
+
     }
   } catch (err) { toast(err.message); }
 });
@@ -318,20 +282,20 @@ document.addEventListener('change',async e=>{
   try {
     if (e.target.id==='restoreFile' && e.target.files[0]) {
       const file=e.target.files[0];
-      if (!window.confirm('還原會取代此瀏覽器現有資料。確定繼續？')) { e.target.value=''; return; }
+      if (!await askConfirm('還原會取代此瀏覽器現有資料。確定繼續？')) { e.target.value=''; return; }
       await window.localAttendanceBackup.restore(file);
       await refreshClasses(); await loadRoster(); toast('備份已還原'); return;
     }
     if (e.target.id==='classSelect') {
       const id=Number(e.target.value);
-      if (state.page==='attendance' && !canLeave()) { e.target.value=state.classId; return; }
+      if (state.page==='attendance' && !await canLeave()) { e.target.value=state.classId; return; }
       state.classId=id;
       if (state.page==='attendance') { await loadAttendance(true); renderAttendance(); }
       else await loadRoster();
     }
     if (e.target.id==='daySelect') {
       const day=e.target.value;
-      if (!day || !canLeave()) { e.target.value=state.day; return; }
+      if (!day || !await canLeave()) { e.target.value=state.day; return; }
       state.day=day; await loadAttendance(true); renderAttendance();
     }
   } catch (err) { toast(err.message); }

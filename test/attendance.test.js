@@ -41,8 +41,8 @@ test('兩時段點名、更新、報表與名冊', async () => {
     assert.equal(saved.ok,true);
     assert.equal(saved.body.marks[0].status,'present');
     assert.equal((await request('/api/attendance',first)).ok,false, '舊版本不可覆蓋新紀錄');
-    assert.equal((await request(query('15:50'))).body.session,null);
-    assert.equal((await request('/api/attendance',{...first,slot:'15:50',marks:[{student_id,status:'leave'}]})).ok,true);
+    assert.equal((await request(query('16:10'))).body.session,null);
+    assert.equal((await request('/api/attendance',{...first,slot:'16:10',marks:[{student_id,status:'leave'}]})).ok,true);
     let rows = (await request('/api/report?'+new URLSearchParams({from:day,to:day,classId}))).body;
     assert.equal(rows.length,2);
     assert.deepEqual(rows.map(r=>r.status),['present','leave']);
@@ -77,7 +77,7 @@ test('兩時段點名、更新、報表與名冊', async () => {
     for (let i=0;i<days.length;i++) {
       const getSlot = slot=>request('/api/attendance?'+new URLSearchParams({classId:scheduleClass,day:days[i],slot}));
       const firstSlot = (await getSlot('12:50')).body;
-      const secondSlot = (await getSlot('15:50')).body;
+      const secondSlot = (await getSlot('16:10')).body;
       assert.deepEqual(firstSlot.grades,expected[i],days[i]+' 第一次');
       assert.deepEqual(firstSlot.students.map(s=>s.grade),expected[i]);
       assert.deepEqual(secondSlot.grades,i<5?[1,2,3,4,5,6]:[],days[i]+' 第二次');

@@ -20,7 +20,7 @@
     if (!Number.isFinite(d.getTime()) || d.toISOString().slice(0,10)!==day) return [];
     const w=d.getUTCDay();
     if (w<1 || w>5) return [];
-    if (slot==='15:50') return [1,2,3,4,5,6];
+    if (slot==='16:10') return [1,2,3,4,5,6];
     if (slot!=='12:50') return [];
     return [1,2,3,4,5,6].filter(g=>g<=2?[1,3,4,5].includes(w):g<=4?[3,5].includes(w):w===3);
   }
@@ -39,7 +39,9 @@
   }
   function sessionData(data,id,day,slot) {
     const all=roster(data,id), eligible=grades(day,slot), students=all.filter(s=>eligible.includes(s.grade));
-    const session=data.sessions.find(s=>s.class_id===id && s.day===day && s.slot===slot);
+    const matches=s=>s.class_id===id && s.day===day;
+    const session=data.sessions.find(s=>matches(s) && s.slot===slot) ||
+      (slot==='16:10' ? data.sessions.find(s=>matches(s) && s.slot==='15:50') : null);
     const ids=new Set(students.map(s=>s.id));
     return {session:session?{id:session.id,saved_at:session.saved_at}:null,students,grades:eligible,
       unassigned:all.filter(s=>!s.grade).length,marks:(session?.marks||[]).filter(m=>ids.has(m.student_id))};
@@ -91,7 +93,7 @@
       if ((allowed.session?.saved_at||null)!==(b.savedAt||null)) throw new Error('紀錄已更新，請重新載入');
       const ids=new Set(allowed.students.map(s=>s.id));
       if (b.marks.some(m=>!ids.has(Number(m.student_id)) || !statuses.includes(m.status))) throw new Error('點名資料有誤');
-      let session=data.sessions.find(s=>s.class_id===group && s.day===b.day && s.slot===b.slot);
+      let session=data.sessions.find(s=>s.id===allowed.session?.id);
       if (!session) {
         session={id:nextId(data.sessions),class_id:group,day:b.day,slot:b.slot,marks:[]};
         data.sessions.push(session);

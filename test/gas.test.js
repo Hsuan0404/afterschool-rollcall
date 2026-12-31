@@ -79,5 +79,5 @@ test('GAS 初始化、名冊、兩次點名與衝突檢查',()=>{
   context.initialize();
   assert.equal(api('/api/roster?classId=1').length,2);
   context.writeRows_(ss,'students',[{id:3,grade:'三年級',number:'03',name:'測試三',active:1,class_id:1}]);
-  assert.equal(api('/api/roster?classId=1')[2].grade,3);
+  assert.equal(api('/api/roster?classId=1').find(s=>s.id===3).grade,3);
 });

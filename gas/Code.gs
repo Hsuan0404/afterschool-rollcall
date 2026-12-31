@@ -193,7 +193,7 @@ function writeRows_(ss,key,rows) {
   if (!rows.length) return;
   const t=TABLES[key], sheet=ss.getSheetByName(t.name);
   const values=r=>t.columns.map(c=>{
-  if (c==='grade') return GRADE_NAMES[r[c]] || '';
+    if (c==='grade') return GRADE_NAMES[Number(r[c])] || (GRADE_NAMES.includes(r[c]) ? r[c] : '');
     if (c==='status') return STATUS_NAMES[r[c]] || r[c] || '';
     if (c==='saved_at') return new Date(r[c]);
     return r[c]??'';

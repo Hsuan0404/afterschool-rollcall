@@ -9,6 +9,10 @@
 .class-cell{font-size:13px;font-weight:650;color:#52677e;white-space:nowrap}
 .local-banner{padding:10px 36px;background:#e8f1fb;color:#31597f;border-bottom:1px solid #c5d9ed;font-size:13px;line-height:1.6}
 .local-tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.brand-logo{background:#fff;border-radius:50%;overflow:hidden}
+.brand-logo img{width:100%;height:100%;object-fit:cover}
+.teacher-picker{display:flex;align-items:center;gap:9px}
+.teacher-panel{margin-top:18px}
 .status-group .status-btn{min-height:42px;min-width:76px;padding:9px 12px;justify-content:center;font-size:15px;gap:6px}
 .status-group .status-btn .ico{display:block;width:18px;height:18px;stroke-width:2.2}
 .schedule-warning{padding:12px 16px;margin:-8px 0 16px;border:1px solid #e8d8ae;background:#fff8e8;border-radius:10px;color:#75551d;font-size:14px;line-height:1.6}
@@ -53,8 +57,8 @@ main{max-width:1540px;margin:auto;padding:32px 36px 48px}.page-head{display:flex
   <div class="shell">
     <aside class="sidebar">
       <div class="brand">
-        <div class="brand-logo"><svg viewBox="0 0 40 40" fill="none"><path d="M9 12.5 20 8l11 4.5v8.2c0 6.1-4.7 10.5-11 13.3-6.3-2.8-11-7.2-11-13.3z" fill="#fff" fill-opacity=".2"/><path d="m14 20 4 4 8-9" stroke="white" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-        <div><strong>課後班點名</strong><small>校務管理系統</small></div>
+        <div class="brand-logo"><img src="data:image/png;base64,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" alt="新城國小校徽"></div>
+        <div><strong>新城國小</strong><small>課後班點名系統</small></div>
       </div>
       <div class="nav-caption">工作選單</div>
       <nav id="nav" aria-label="主選單"></nav>
@@ -116,7 +120,17 @@ const gradeList = grades => {
 const gradeOptions = selected => '<option value="">請選擇年級</option>'+Array.from({length:6},(_,i)=>i+1)
   .map(n=>`<option value="${n}" ${Number(selected)===n?'selected':''}>${n} 年級</option>`).join('');
 const pages = {attendance:['點名作業','clipboard'], roster:['學生名冊','users']};
-const state = {page:'attendance', classes:[], classId:0, day:localDay(), slot:'12:50', students:[], marks:new Map(), sessions:{}, dirty:false, query:''};
+const state = {page:'attendance', classes:[], classId:0, teachers:[], teacherId:0, day:localDay(), slot:'12:50', students:[], marks:new Map(), sessions:{}, dirty:false, query:''};
+const hasTeachers = () => Boolean(window.gasAttendanceApi);
+async function refreshTeachers() {
+  if (hasTeachers()) state.teachers=await api('/api/teachers');
+}
+function teacherPicker() {
+  if (!hasTeachers()) return '';
+  return `<div class="teacher-picker"><label class="field-label" for="teacherSelect">點名老師</label>
+    <select class="control" id="teacherSelect"><option value="">請選擇老師</option>
+    ${state.teachers.map(t=>`<option value="${t.id}" ${t.id===state.teacherId?'selected':''}>${esc(t.name)}</option>`).join('')}</select></div>`;
+}
 const main = document.querySelector('#main');
 const modal = document.querySelector('#modal');
 let toastTimer;
@@ -173,6 +187,7 @@ async function loadAttendance(autoSelect=false) {
   state.sessions = Object.fromEntries(['12:50','16:10'].map((s,i)=>[s,results[i]]));
   if (autoSelect) state.slot = results[0].students.length ? '12:50' : '16:10';
   const current = state.sessions[state.slot];
+  if (current.session?.teacher_id) state.teacherId=current.session.teacher_id;
   state.students = current.students;
   state.marks = new Map(current.marks.map(m=>[m.student_id,{status:m.status,note:m.note}]));
   state.dirty = false; state.query = '';
@@ -196,7 +211,7 @@ function renderAttendance() {
   document.body.dataset.theme = state.slot==='12:50' ? 'morning' : 'afternoon';
   const unassigned = state.sessions[state.slot]?.unassigned || 0;
   main.innerHTML = head('每日作業','每日點名作業','依星期及年級自動列出本時段應點名學生。',dateField()) +
-    `<div class="context-row"><span class="section-caption">點名時段</span>${classPicker()}</div>
+    `<div class="context-row"><span class="section-caption">點名時段</span>${classPicker()}${teacherPicker()}</div>
     <div class="slots" id="slots">${slotCards()}</div>
     ${unassigned?`<div class="schedule-warning">有 ${unassigned} 位學生尚未設定年級，請至「學生名冊」補上年級後才會列入點名。</div>`:''}
     <div class="content-grid">
@@ -249,7 +264,8 @@ function updateMarks() { state.dirty = true; renderRows(); renderSummary(); }
 async function saveAttendance() {
   const marks = [...state.marks].filter(([,m])=>m.status && m.status!=='pending').map(([student_id,m])=>({student_id,...m}));
   if (!marks.length) { toast('請先標記至少一位學生'); return; }
-  const result = await api('/api/attendance',{classId:state.classId,day:state.day,slot:state.slot,marks,savedAt:state.sessions[state.slot]?.session?.saved_at || null});
+  if (hasTeachers() && !state.teacherId) { toast('請先選擇點名老師'); return; }
+  const result = await api('/api/attendance',{classId:state.classId,teacherId:state.teacherId,day:state.day,slot:state.slot,marks,savedAt:state.sessions[state.slot]?.session?.saved_at || null});
   state.sessions[state.slot] = result; state.dirty = false;
   document.querySelector('#slots').innerHTML = slotCards(); renderSummary(); toast('點名紀錄已儲存');
 }
@@ -281,13 +297,23 @@ function renderRoster() {
     ${window.localAttendanceBackup ? '<div class="local-tools"><button class="btn btn-outline" data-action="backup">下載資料備份</button><button class="btn btn-outline" data-action="restore">還原備份</button><input id="restoreFile" type="file" accept=".json,application/json" hidden></div>' : ''}
       <section class="card"><div class="panel-head"><h2>學生名冊</h2><span class="count-pill" id="rosterCount"></span></div>
       <div class="table-wrap"><table><thead><tr><th>年級</th><th>座號</th><th>學生姓名</th><th>操作</th></tr></thead><tbody id="rosterList"></tbody></table></div></section>
+      ${hasTeachers()?`<section class="card teacher-panel"><div class="panel-head"><h2>課後班老師名冊</h2>
+        <button class="btn btn-primary" data-action="new-teacher">${ico('plus')}新增老師</button></div>
+        <div class="table-wrap"><table><thead><tr><th>老師姓名</th></tr></thead><tbody>
+        ${state.teachers.map(t=>`<tr><td class="student-name">${esc(t.name)}</td></tr>`).join('')||'<tr><td class="empty">尚無老師，請先新增老師。</td></tr>'}
+        </tbody></table></div></section>`:''}
       <div class="tip">${ico('info')}<div><strong>名冊說明</strong><p>移出名冊後，既有點名紀錄仍保留於統計報表。</p></div></div>`;
   document.querySelector('#rosterCount').textContent = `共 ${state.students.length} 人`;
   document.querySelector('#rosterList').innerHTML = state.students.map(s=>`<tr><td class="class-cell">${esc(gradeName(s))}</td><td class="seat">${esc(s.number)}</td><td class="student-name">${esc(s.name)}</td>
     <td><button class="btn btn-outline" data-edit="${s.id}">${ico('note')}編輯</button></td></tr>`).join('') || '<tr><td colspan="4" class="empty">尚無學生，請新增名冊。</td></tr>';
 }
 async function loadRoster() {
-  state.students = await api('/api/roster?'+new URLSearchParams({classId:state.classId})); renderRoster();
+  state.students = await api('/api/roster?'+new URLSearchParams({classId:state.classId})); await refreshTeachers(); renderRoster();
+}
+function teacherModal() {
+  openModal('新增課後班老師','<div class="form-grid"><label>老師姓名<input class="control" name="name" required maxlength="60"></label></div>',async f=>{
+    await api('/api/teachers',{name:f.get('name')}); await refreshTeachers(); renderRoster(); toast('老師已新增');
+  },'新增老師');
 }
 function studentModal(id) {
   const s = state.students.find(s=>s.id===id);
@@ -353,6 +379,7 @@ document.addEventListener('click', async e=>{
       case 'close-modal': return modal.close();
       case 'new-class': return newClassModal();
       case 'new-student': return studentModal();
+      case 'new-teacher': return teacherModal();
       case 'import': return importModal();
       case 'backup': return window.localAttendanceBackup?.download();
       case 'restore': return document.querySelector('#restoreFile')?.click();
@@ -365,6 +392,9 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',async e=>{
   try {
+    if (e.target.id==='teacherSelect') {
+      state.teacherId=Number(e.target.value)||0; state.dirty=true; renderSummary();
+    }
     if (e.target.id==='restoreFile' && e.target.files[0]) {
       const file=e.target.files[0];
       if (!await askConfirm('還原會取代此瀏覽器現有資料。確定繼續？')) { e.target.value=''; return; }
@@ -386,7 +416,7 @@ document.addEventListener('change',async e=>{
   } catch (err) { toast(err.message); }
 });
 window.addEventListener('beforeunload',e=>{if(state.dirty){e.preventDefault();e.returnValue='';}});
-(async()=>{try { await refreshClasses(); await showPage('attendance'); } catch(err) { main.innerHTML='<div class="card empty">無法載入資料，請確認系統已啟動後重新整理。</div>'; toast(err.message); }})();
+(async()=>{try { await refreshClasses(); await refreshTeachers(); await showPage('attendance'); } catch(err) { main.innerHTML='<div class="card empty">無法載入資料，請確認系統已啟動後重新整理。</div>'; toast(err.message); }})();
 
 </script>
 </body>

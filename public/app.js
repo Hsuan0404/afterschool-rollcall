@@ -31,7 +31,17 @@ const gradeList = grades => {
 const gradeOptions = selected => '<option value="">請選擇年級</option>'+Array.from({length:6},(_,i)=>i+1)
   .map(n=>`<option value="${n}" ${Number(selected)===n?'selected':''}>${n} 年級</option>`).join('');
 const pages = {attendance:['點名作業','clipboard'], roster:['學生名冊','users']};
-const state = {page:'attendance', classes:[], classId:0, day:localDay(), slot:'12:50', students:[], marks:new Map(), sessions:{}, dirty:false, query:''};
+const state = {page:'attendance', classes:[], classId:0, teachers:[], teacherId:0, day:localDay(), slot:'12:50', students:[], marks:new Map(), sessions:{}, dirty:false, query:''};
+const hasTeachers = () => Boolean(window.gasAttendanceApi);
+async function refreshTeachers() {
+  if (hasTeachers()) state.teachers=await api('/api/teachers');
+}
+function teacherPicker() {
+  if (!hasTeachers()) return '';
+  return `<div class="teacher-picker"><label class="field-label" for="teacherSelect">點名老師</label>
+    <select class="control" id="teacherSelect"><option value="">請選擇老師</option>
+    ${state.teachers.map(t=>`<option value="${t.id}" ${t.id===state.teacherId?'selected':''}>${esc(t.name)}</option>`).join('')}</select></div>`;
+}
 const main = document.querySelector('#main');
 const modal = document.querySelector('#modal');
 let toastTimer;
@@ -88,6 +98,7 @@ async function loadAttendance(autoSelect=false) {
   state.sessions = Object.fromEntries(['12:50','16:10'].map((s,i)=>[s,results[i]]));
   if (autoSelect) state.slot = results[0].students.length ? '12:50' : '16:10';
   const current = state.sessions[state.slot];
+  if (current.session?.teacher_id) state.teacherId=current.session.teacher_id;
   state.students = current.students;
   state.marks = new Map(current.marks.map(m=>[m.student_id,{status:m.status,note:m.note}]));
   state.dirty = false; state.query = '';
@@ -111,7 +122,7 @@ function renderAttendance() {
   document.body.dataset.theme = state.slot==='12:50' ? 'morning' : 'afternoon';
   const unassigned = state.sessions[state.slot]?.unassigned || 0;
   main.innerHTML = head('每日作業','每日點名作業','依星期及年級自動列出本時段應點名學生。',dateField()) +
-    `<div class="context-row"><span class="section-caption">點名時段</span>${classPicker()}</div>
+    `<div class="context-row"><span class="section-caption">點名時段</span>${classPicker()}${teacherPicker()}</div>
     <div class="slots" id="slots">${slotCards()}</div>
     ${unassigned?`<div class="schedule-warning">有 ${unassigned} 位學生尚未設定年級，請至「學生名冊」補上年級後才會列入點名。</div>`:''}
     <div class="content-grid">
@@ -164,7 +175,8 @@ function updateMarks() { state.dirty = true; renderRows(); renderSummary(); }
 async function saveAttendance() {
   const marks = [...state.marks].filter(([,m])=>m.status && m.status!=='pending').map(([student_id,m])=>({student_id,...m}));
   if (!marks.length) { toast('請先標記至少一位學生'); return; }
-  const result = await api('/api/attendance',{classId:state.classId,day:state.day,slot:state.slot,marks,savedAt:state.sessions[state.slot]?.session?.saved_at || null});
+  if (hasTeachers() && !state.teacherId) { toast('請先選擇點名老師'); return; }
+  const result = await api('/api/attendance',{classId:state.classId,teacherId:state.teacherId,day:state.day,slot:state.slot,marks,savedAt:state.sessions[state.slot]?.session?.saved_at || null});
   state.sessions[state.slot] = result; state.dirty = false;
   document.querySelector('#slots').innerHTML = slotCards(); renderSummary(); toast('點名紀錄已儲存');
 }
@@ -196,13 +208,23 @@ function renderRoster() {
     ${window.localAttendanceBackup ? '<div class="local-tools"><button class="btn btn-outline" data-action="backup">下載資料備份</button><button class="btn btn-outline" data-action="restore">還原備份</button><input id="restoreFile" type="file" accept=".json,application/json" hidden></div>' : ''}
       <section class="card"><div class="panel-head"><h2>學生名冊</h2><span class="count-pill" id="rosterCount"></span></div>
       <div class="table-wrap"><table><thead><tr><th>年級</th><th>座號</th><th>學生姓名</th><th>操作</th></tr></thead><tbody id="rosterList"></tbody></table></div></section>
+      ${hasTeachers()?`<section class="card teacher-panel"><div class="panel-head"><h2>課後班老師名冊</h2>
+        <button class="btn btn-primary" data-action="new-teacher">${ico('plus')}新增老師</button></div>
+        <div class="table-wrap"><table><thead><tr><th>老師姓名</th></tr></thead><tbody>
+        ${state.teachers.map(t=>`<tr><td class="student-name">${esc(t.name)}</td></tr>`).join('')||'<tr><td class="empty">尚無老師，請先新增老師。</td></tr>'}
+        </tbody></table></div></section>`:''}
       <div class="tip">${ico('info')}<div><strong>名冊說明</strong><p>移出名冊後，既有點名紀錄仍保留於統計報表。</p></div></div>`;
   document.querySelector('#rosterCount').textContent = `共 ${state.students.length} 人`;
   document.querySelector('#rosterList').innerHTML = state.students.map(s=>`<tr><td class="class-cell">${esc(gradeName(s))}</td><td class="seat">${esc(s.number)}</td><td class="student-name">${esc(s.name)}</td>
     <td><button class="btn btn-outline" data-edit="${s.id}">${ico('note')}編輯</button></td></tr>`).join('') || '<tr><td colspan="4" class="empty">尚無學生，請新增名冊。</td></tr>';
 }
 async function loadRoster() {
-  state.students = await api('/api/roster?'+new URLSearchParams({classId:state.classId})); renderRoster();
+  state.students = await api('/api/roster?'+new URLSearchParams({classId:state.classId})); await refreshTeachers(); renderRoster();
+}
+function teacherModal() {
+  openModal('新增課後班老師','<div class="form-grid"><label>老師姓名<input class="control" name="name" required maxlength="60"></label></div>',async f=>{
+    await api('/api/teachers',{name:f.get('name')}); await refreshTeachers(); renderRoster(); toast('老師已新增');
+  },'新增老師');
 }
 function studentModal(id) {
   const s = state.students.find(s=>s.id===id);
@@ -268,6 +290,7 @@ document.addEventListener('click', async e=>{
       case 'close-modal': return modal.close();
       case 'new-class': return newClassModal();
       case 'new-student': return studentModal();
+      case 'new-teacher': return teacherModal();
       case 'import': return importModal();
       case 'backup': return window.localAttendanceBackup?.download();
       case 'restore': return document.querySelector('#restoreFile')?.click();
@@ -280,6 +303,9 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',async e=>{
   try {
+    if (e.target.id==='teacherSelect') {
+      state.teacherId=Number(e.target.value)||0; state.dirty=true; renderSummary();
+    }
     if (e.target.id==='restoreFile' && e.target.files[0]) {
       const file=e.target.files[0];
       if (!await askConfirm('還原會取代此瀏覽器現有資料。確定繼續？')) { e.target.value=''; return; }
@@ -301,4 +327,4 @@ document.addEventListener('change',async e=>{
   } catch (err) { toast(err.message); }
 });
 window.addEventListener('beforeunload',e=>{if(state.dirty){e.preventDefault();e.returnValue='';}});
-(async()=>{try { await refreshClasses(); await showPage('attendance'); } catch(err) { main.innerHTML='<div class="card empty">無法載入資料，請確認系統已啟動後重新整理。</div>'; toast(err.message); }})();
+(async()=>{try { await refreshClasses(); await refreshTeachers(); await showPage('attendance'); } catch(err) { main.innerHTML='<div class="card empty">無法載入資料，請確認系統已啟動後重新整理。</div>'; toast(err.message); }})();

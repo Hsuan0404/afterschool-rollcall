@@ -2,6 +2,10 @@
 .class-cell{font-size:13px;font-weight:650;color:#52677e;white-space:nowrap}
 .local-banner{padding:10px 36px;background:#e8f1fb;color:#31597f;border-bottom:1px solid #c5d9ed;font-size:13px;line-height:1.6}
 .local-tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.brand-logo{background:#fff;border-radius:50%;overflow:hidden}
+.brand-logo img{width:100%;height:100%;object-fit:cover}
+.teacher-picker{display:flex;align-items:center;gap:9px}
+.teacher-panel{margin-top:18px}
 .status-group .status-btn{min-height:42px;min-width:76px;padding:9px 12px;justify-content:center;font-size:15px;gap:6px}
 .status-group .status-btn .ico{display:block;width:18px;height:18px;stroke-width:2.2}
 .schedule-warning{padding:12px 16px;margin:-8px 0 16px;border:1px solid #e8d8ae;background:#fff8e8;border-radius:10px;color:#75551d;font-size:14px;line-height:1.6}

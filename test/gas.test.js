@@ -11,6 +11,7 @@ function fakeSpreadsheet() {
     getLastRow(){return this.rows.length;}
     getMaxRows(){return 1000;}
     setFrozenRows(){}
+    hideColumns(){}
     insertRowsAfter(){}
     clearContents(){this.rows=[]; return this;}
     copyTo(){const copy=new Sheet(); copy.rows=this.rows.map(r=>r.slice()); return {setName(){return copy;}};}
@@ -44,6 +45,8 @@ test('GAS 初始化、名冊、兩次點名與衝突檢查',()=>{
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../gas/Code.gs'),'utf8'),context);
   context.initialize();
   const api=(p,b)=>context.attendanceApi(p,b);
+  const teacher=api('/api/teachers',{name:'測試老師'});
+  assert.equal(api('/api/teachers')[0].name,'測試老師');
   assert.equal(api('/api/classes')[0].name,'課後照顧班');
   api('/api/roster',{classId:1,students:[{grade:1,number:'01',name:'測試一'},{grade:5,number:'01',name:'測試五'}]});
   const query=(day,slot)=>'/api/attendance?'+new URLSearchParams({classId:1,day,slot});
@@ -52,9 +55,12 @@ test('GAS 初始化、名冊、兩次點名與衝突檢查',()=>{
   assert.equal(api(query('2026-12-29','12:50')).students.length,0);
   const wed=api(query('2026-12-30','12:50'));
   assert.equal(wed.students.length,2);
-  const body={classId:1,day:'2026-12-30',slot:'12:50',marks:[{student_id:wed.students[0].id,status:'present'}]};
+  const body={classId:1,teacherId:teacher.id,day:'2026-12-30',slot:'12:50',marks:[{student_id:wed.students[0].id,status:'present'}]};
   const saved=api('/api/attendance',body);
   assert.equal(saved.marks[0].status,'present');
+  assert.equal(saved.session.teacher_name,'測試老師');
+  assert.deepEqual(ss.getSheetByName('點名明細').rows[0],['日期','點名時段','學生姓名','狀態','備註','場次編號','學生編號']);
+  assert.equal(ss.getSheetByName('點名明細').rows[1][1],'第一次（12:50）');
   assert.throws(()=>api('/api/attendance',body));
   api('/api/attendance',{...body,slot:'16:10',marks:[{student_id:wed.students[1].id,status:'leave'}]});
   const report=api('/api/report?from=2026-12-01&to=2026-12-31&classId=0');

@@ -12,6 +12,8 @@ function fakeSpreadsheet() {
     getMaxRows(){return 1000;}
     setFrozenRows(){}
     insertRowsAfter(){}
+    clearContents(){this.rows=[]; return this;}
+    copyTo(){const copy=new Sheet(); copy.rows=this.rows.map(r=>r.slice()); return {setName(){return copy;}};}
     getRange(row,col,height,width) {
       const sheet=this;
       return {
@@ -28,11 +30,12 @@ function fakeSpreadsheet() {
       };
     }
   }
-  return {getId:()=> 'test-sheet',getSheetByName:n=>sheets.get(n)||null,insertSheet:n=>{const s=new Sheet();sheets.set(n,s);return s;}};
+  return {getId:()=> 'test-sheet',setSpreadsheetTimeZone(){},getSheetByName:n=>sheets.get(n)||null,insertSheet:n=>{const s=new Sheet();sheets.set(n,s);return s;}};
 }
 test('GAS 初始化、名冊、兩次點名與衝突檢查',()=>{
   const ss=fakeSpreadsheet(), props=new Map();
   const context={
+    Date,
     SpreadsheetApp:{getActiveSpreadsheet:()=>ss,openById:()=>ss,flush:()=>{}},
     PropertiesService:{getScriptProperties:()=>({setProperty:(k,v)=>props.set(k,v),getProperty:k=>props.get(k)})},
     LockService:{getScriptLock:()=>({waitLock:()=>{},releaseLock:()=>{}})}
@@ -60,6 +63,13 @@ test('GAS 初始化、名冊、兩次點名與衝突檢查',()=>{
   api('/api/attendance',{...body,savedAt:saved.session.saved_at,marks:[{student_id:wed.students[0].id,status:'leave'}]});
   assert.equal(api(query('2026-12-30','12:50')).marks[0].status,'leave');
   assert.equal(api('/api/report?from=2026-12-01&to=2026-12-31&classId=0').length,2);
+  const summary=ss.getSheetByName('每月出席統計').rows;
+  assert.deepEqual(summary[0],['月份','課後班','年級','座號','姓名','第一次出席次數','第二次出席次數']);
+  assert.equal(summary[1][5],0);
+  assert.equal(summary[2][6],0);
+  api('/api/attendance',{...body,slot:'16:10',savedAt:api(query('2026-12-30','16:10')).session.saved_at,
+    marks:[{student_id:wed.students[1].id,status:'present'}]});
+  assert.equal(ss.getSheetByName('每月出席統計').rows[2][6],1);
   context.initialize();
   assert.equal(api('/api/roster?classId=1').length,2);
 });
